@@ -8,6 +8,20 @@
   var works = window.WORKS || [];
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* 线上版视频/封面走 jsDelivr CDN（国内访问更快）；本地/分享版走本地路径 */
+  var isOnline = !(location.protocol === 'file:' ||
+                   location.hostname === 'localhost' ||
+                   location.hostname === '127.0.0.1');
+  var MEDIA_BASE = isOnline
+    ? 'https://cdn.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main'
+    : '';
+
+  function mediaUrl(path) {
+    if (!path) return '';
+    if (path.indexOf('data:') === 0 || path.indexOf('http') === 0) return path;
+    return MEDIA_BASE + '/' + path;
+  }
+
   /* ---------- 工具 ---------- */
 
   // 把秒数格式化成 时:分:秒:帧 (24fps)
@@ -73,7 +87,7 @@
             ' data-title="' + title + '"' +
             ' data-meta="REEL ' + no + ' · ' + escapeHTML(w.duration) + ' · ' + escapeHTML(w.format) + '">' +
             '<span class="frame-holes" aria-hidden="true"></span>' +
-            '<img class="frame-img" src="' + escapeHTML(w.cover) + '" alt="' + title + ' 封面" loading="lazy">' +
+            '<img class="frame-img" src="' + escapeHTML(mediaUrl(w.cover)) + '" alt="' + title + ' 封面" loading="lazy">' +
             '<span class="frame-scrim" aria-hidden="true"></span>' +
             '<span class="frame-play" aria-hidden="true">▶ 播放</span>' +
             '<span class="frame-tc" aria-hidden="true">00:00:00:00</span>' +
@@ -87,13 +101,20 @@
 
   /* ---------- 时间码动画（进入视野开始走，离开暂停） ---------- */
 
+  var allFrames = [];
+
+  function isOnScreen(el) {
+    var r = el.getBoundingClientRect();
+    return r.top < window.innerHeight && r.bottom > 0 && r.width > 0;
+  }
+
   function bindFrames() {
-    var frames = listEl.querySelectorAll('.frame');
+    allFrames = Array.prototype.slice.call(listEl.querySelectorAll('.frame'));
     var io = 'IntersectionObserver' in window && !reducedMotion
       ? new IntersectionObserver(onFrameVisible, { rootMargin: '120px' })
       : null;
 
-    frames.forEach(function (frame) {
+    allFrames.forEach(function (frame) {
       var tcEl = frame.querySelector('.frame-tc');
       var state = { raf: null, last: 0, t: 0 };
       if (!io) {
@@ -115,6 +136,12 @@
       }
 
       frame._tcStop = stop;
+      frame._tcReset = function () {
+        stop();
+        state.t = 0;
+        state.last = 0;
+        tcEl.textContent = formatTC(0);
+      };
       frame._tcStart = function () {
         stop();
         state.last = 0;
@@ -130,6 +157,18 @@
     }
   }
 
+  /* 打开播放器时暂停所有时间码；关闭时归零并恢复在视野内的 */
+  function tcPauseAll() {
+    allFrames.forEach(function (f) { if (f._tcStop) f._tcStop(); });
+  }
+
+  function tcResetAll() {
+    allFrames.forEach(function (f) {
+      if (f._tcReset) f._tcReset();
+      if (isOnScreen(f) && f._tcStart) f._tcStart();
+    });
+  }
+
   /* ---------- 全屏播放器 ---------- */
 
   var player = document.getElementById('player');
@@ -141,8 +180,9 @@
   function openPlayer(btn) {
     if (!player) return;
     lastFocused = btn;
-    video.src = btn.dataset.video;
-    video.poster = btn.dataset.cover || '';
+    tcPauseAll();
+    video.src = mediaUrl(btn.dataset.video);
+    video.poster = mediaUrl(btn.dataset.cover) || '';
     playerTitle.textContent = btn.dataset.title;
     playerMeta.textContent = btn.dataset.meta;
     player.hidden = false;
@@ -160,6 +200,7 @@
     video.load();
     player.hidden = true;
     document.body.classList.remove('no-scroll');
+    tcResetAll();
     if (lastFocused) lastFocused.focus();
   }
 
