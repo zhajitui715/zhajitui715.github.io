@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Unreal Engine 视频作品集 —— 场景、灯光与实时渲染。">
+  <title>UE 作品集 · 实时渲染</title>
+
+  <!--
+    ============================================================
+    使用说明
+    ============================================================
+    ⚠️ 请勿用「文本编辑 / TextEdit」打开并保存 index.html，
+       它会重写整个文件、毁掉网站！
+       想改站名 / 邮箱 → 打开 assets/js/config.js 修改。
+       想加新作品 → 打开 assets/js/data.js 修改。
+       （这两个 .js 文件用文本编辑修改是安全的）
+    ============================================================
+  -->
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308090c'/%3E%3Ctext x='16' y='22' font-family='Arial Narrow, sans-serif' font-size='13' font-weight='700' fill='%239db4c7' text-anchor='middle' letter-spacing='1'>UE</text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body id="top">
+
+  <!-- 电影颗粒质感 -->
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="masthead">
+    <a class="wordmark" href="#top">
+      <span class="wordmark-mark" id="brand-mark" aria-hidden="true">UE</span>
+      <span class="wordmark-text" id="brand">实时渲染作品集</span>
+    </a>
+    <nav class="nav" aria-label="页面导航">
+      <a href="#reels">作品</a>
+      <a href="#about">关于</a>
+      <a href="#contact">联系</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 开场 -->
+    <section class="intro">
+      <p class="eyebrow">UNREAL ENGINE · CINEMATIC REELS</p>
+      <h1 class="intro-title">把每一帧，<br>当作电影来拍。</h1>
+      <p class="intro-note">UE 视频作品集 —— 场景、灯光与实时渲染。<br class="br-desktop">点击画面即可播放，建议在安静的环境下观看。</p>
+    </section>
+
+    <!-- 作品列表 -->
+    <section id="reels" class="reels" aria-labelledby="reels-title">
+      <div class="reels-head">
+        <h2 id="reels-title">作品</h2>
+        <p class="reels-head-note">REELS · 持续更新</p>
+      </div>
+      <div id="reel-list" class="reel-list"><!-- 由 main.js 根据 data.js 渲染 --></div>
+    </section>
+
+    <!-- 关于 -->
+    <section id="about" class="about" aria-labelledby="about-title">
+      <h2 id="about-title" class="section-title">关于</h2>
+      <p class="about-body">
+        专注于 Unreal Engine 的实时渲染与视觉叙事，<br>
+        主要方向：<em>场景设计 · 灯光氛围 · 角色设定 · 电影感运镜</em>。<br>
+        所有作品均为 UE 内实时渲染输出。
+      </p>
+      <dl class="about-list">
+        <div><dt>工具</dt><dd>Unreal Engine · 实时渲染</dd></div>
+        <div><dt>方向</dt><dd>视频 · 场景 · 视觉设计</dd></div>
+        <div><dt>状态</dt><dd>持续创作中</dd></div>
+      </dl>
+    </section>
+
+    <!-- 联系 -->
+    <section id="contact" class="contact" aria-labelledby="contact-title">
+      <h2 id="contact-title" class="section-title">联系</h2>
+      <p class="contact-body">商务合作 / 约片 / 交流，欢迎联系：</p>
+      <a class="contact-mail" id="contact-mail" href="mailto:your@email.com">your@email.com</a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>© <span id="year">2026</span> <span id="footer-brand">UE 作品集</span> · 本地作品，双击即可播放</p>
+  </footer>
+
+  <!-- 全屏播放器 -->
+  <div id="player" class="player" hidden aria-modal="true" role="dialog" aria-label="视频播放器">
+    <div class="player-backdrop" data-close></div>
+    <div class="player-shell">
+      <div class="player-top">
+        <p class="player-title" id="player-title"></p>
+        <button class="player-close" data-close aria-label="关闭播放器">✕</button>
+      </div>
+      <div class="player-screen">
+        <video id="player-video" controls playsinline preload="metadata" poster=""></video>
+      </div>
+      <p class="player-meta" id="player-meta"></p>
+    </div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
