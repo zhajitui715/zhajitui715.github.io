@@ -6,7 +6,6 @@
   'use strict';
 
   var works = window.WORKS || [];
-  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* 线上版视频/封面走 jsDelivr CDN（国内访问更快）；本地/分享版走本地路径 */
   var isOnline = !(location.protocol === 'file:' ||
@@ -99,73 +98,33 @@
     bindFrames();
   }
 
-  /* ---------- 时间码动画（进入视野开始走，离开暂停） ---------- */
+  /* ---------- 缩略图时间码（平时静止，只在视频真正播放时走动） ---------- */
 
   var allFrames = [];
-
-  function isOnScreen(el) {
-    var r = el.getBoundingClientRect();
-    return r.top < window.innerHeight && r.bottom > 0 && r.width > 0;
-  }
+  var activeFrame = null;
 
   function bindFrames() {
     allFrames = Array.prototype.slice.call(listEl.querySelectorAll('.frame'));
-    var io = 'IntersectionObserver' in window && !reducedMotion
-      ? new IntersectionObserver(onFrameVisible, { rootMargin: '120px' })
-      : null;
-
     allFrames.forEach(function (frame) {
       var tcEl = frame.querySelector('.frame-tc');
-      var state = { raf: null, last: 0, t: 0 };
-      if (!io) {
-        tcEl.textContent = formatTC(0);
-        return;
-      }
-      io.observe(frame);
-
-      function stop() {
-        if (state.raf) { cancelAnimationFrame(state.raf); state.raf = null; }
-      }
-
-      function tick(now) {
-        if (!state.last) state.last = now;
-        state.t += (now - state.last) / 1000;
-        state.last = now;
-        tcEl.textContent = formatTC(state.t);
-        state.raf = requestAnimationFrame(tick);
-      }
-
-      frame._tcStop = stop;
+      if (tcEl) tcEl.textContent = formatTC(0);
+      frame._tcEl = tcEl;
       frame._tcReset = function () {
-        stop();
-        state.t = 0;
-        state.last = 0;
-        tcEl.textContent = formatTC(0);
-      };
-      frame._tcStart = function () {
-        stop();
-        state.last = 0;
-        state.raf = requestAnimationFrame(tick);
+        if (tcEl) tcEl.textContent = formatTC(0);
       };
     });
-
-    function onFrameVisible(entries) {
-      entries.forEach(function (entry) {
-        var fn = entry.isIntersecting ? entry.target._tcStart : entry.target._tcStop;
-        if (fn) fn();
-      });
-    }
   }
 
-  /* 打开播放器时暂停所有时间码；关闭时归零并恢复在视野内的 */
-  function tcPauseAll() {
-    allFrames.forEach(function (f) { if (f._tcStop) f._tcStop(); });
-  }
-
-  function tcResetAll() {
-    allFrames.forEach(function (f) {
-      if (f._tcReset) f._tcReset();
-      if (isOnScreen(f) && f._tcStart) f._tcStart();
+  /* 播放中：实时更新当前作品缩略图的时间码；播放结束归零 */
+  function bindPlayerTimecode() {
+    if (!video) return;
+    video.addEventListener('timeupdate', function () {
+      if (activeFrame && activeFrame._tcEl && !video.paused) {
+        activeFrame._tcEl.textContent = formatTC(video.currentTime);
+      }
+    });
+    video.addEventListener('ended', function () {
+      if (activeFrame && activeFrame._tcReset) activeFrame._tcReset();
     });
   }
 
@@ -180,7 +139,9 @@
   function openPlayer(btn) {
     if (!player) return;
     lastFocused = btn;
-    tcPauseAll();
+    if (activeFrame && activeFrame !== btn && activeFrame._tcReset) activeFrame._tcReset();
+    activeFrame = btn;
+    if (btn._tcReset) btn._tcReset();
     video.src = mediaUrl(btn.dataset.video);
     video.poster = mediaUrl(btn.dataset.cover) || '';
     playerTitle.textContent = btn.dataset.title;
@@ -200,11 +161,13 @@
     video.load();
     player.hidden = true;
     document.body.classList.remove('no-scroll');
-    tcResetAll();
+    if (activeFrame && activeFrame._tcReset) activeFrame._tcReset();
+    activeFrame = null;
     if (lastFocused) lastFocused.focus();
   }
 
   if (player) {
+    bindPlayerTimecode();
     listEl.addEventListener('click', function (e) {
       var btn = e.target.closest('.frame');
       if (btn) openPlayer(btn);
