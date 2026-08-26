@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# 更新网站 —— 双击我，自动把本地改动推送到线上
+# 更新网站 —— 双击我，自动把本地改动推送到线上并刷新 CDN
 # 适合在「添加作品」之后使用：双击 → 等几秒 → 完成
 # 线上地址：https://zhajitui715.github.io/
 # ============================================================
@@ -24,9 +24,25 @@ fi
 echo "正在推送到 GitHub，请稍候…"
 if git push -q 2>push_err.log; then
   rm -f push_err.log
-  echo "推送成功！"
+  echo "推送成功！正在刷新 CDN 缓存…"
+
+  # 3) 刷新 jsDelivr CDN 缓存（视频/封面走 CDN，刷新后新文件立即生效）
+  PURGE_BODY=$(python3 -c "
+import json, pathlib, re
+text = pathlib.Path('assets/js/data.js').read_text(encoding='utf-8')
+paths = []
+for m in re.finditer(r\"(video|cover): '([^']+)'\", text):
+    rel = m.group(2)
+    if rel.startswith('data:') or rel.startswith('http'):
+        continue
+    paths.append('/gh/zhajitui715/zhajitui715.github.io@main/' + rel)
+print(json.dumps({'path': paths}))
+")
+  curl -s -X POST "https://purge.jsdelivr.net/" -H "Content-Type: application/json" -d "$PURGE_BODY" >/dev/null 2>&1 || true
+
+  echo "更新完成！"
   if [[ -z "$NO_UI" ]]; then
-    osascript -e "display alert \"更新成功\" message \"网站已更新，约 1 分钟后线上生效。\\n${URL}\""
+    osascript -e "display alert \"更新成功\" message \"网站已更新，线上稍后生效。\\n${URL}\""
     open "$URL"
   fi
 else
