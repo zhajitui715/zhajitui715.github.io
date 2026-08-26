@@ -48,7 +48,7 @@ window.WORKS = [
     format: 'MP4',
     tags: ['Unreal Engine', '环境场景', '写实'],
     desc: '冷调电影感的废墟环境展示。',
-    video: 'works/ruins-scene/video.mp4',
+    video: 'works/ruins-scene/video-h264.mp4',
     cover: 'works/ruins-scene/cover.jpg'
   }
 ];
