@@ -23,21 +23,6 @@
 
   /* ---------- 工具 ---------- */
 
-  // 把秒数格式化成 时:分:秒:帧 (24fps)
-  function formatTC(seconds) {
-    var s = Math.max(0, seconds);
-    var h = Math.floor(s / 3600);
-    var m = Math.floor((s % 3600) / 60);
-    var sec = Math.floor(s % 60);
-    var f = Math.floor((s - Math.floor(s)) * 24);
-    function pad(n, w) {
-      n = String(n);
-      while (n.length < w) n = '0' + n;
-      return n;
-    }
-    return pad(h, 2) + ':' + pad(m, 2) + ':' + pad(sec, 2) + ':' + pad(f, 2);
-  }
-
   function escapeHTML(str) {
     return String(str).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -89,43 +74,10 @@
             '<img class="frame-img" src="' + escapeHTML(mediaUrl(w.cover)) + '" alt="' + title + ' 封面" loading="lazy">' +
             '<span class="frame-scrim" aria-hidden="true"></span>' +
             '<span class="frame-play" aria-hidden="true">▶ 播放</span>' +
-            '<span class="frame-tc" aria-hidden="true">00:00:00:00</span>' +
           '</button>' +
         '</article>'
       );
     }).join('');
-
-    bindFrames();
-  }
-
-  /* ---------- 缩略图时间码（平时静止，只在视频真正播放时走动） ---------- */
-
-  var allFrames = [];
-  var activeFrame = null;
-
-  function bindFrames() {
-    allFrames = Array.prototype.slice.call(listEl.querySelectorAll('.frame'));
-    allFrames.forEach(function (frame) {
-      var tcEl = frame.querySelector('.frame-tc');
-      if (tcEl) tcEl.textContent = formatTC(0);
-      frame._tcEl = tcEl;
-      frame._tcReset = function () {
-        if (tcEl) tcEl.textContent = formatTC(0);
-      };
-    });
-  }
-
-  /* 播放中：实时更新当前作品缩略图的时间码；播放结束归零 */
-  function bindPlayerTimecode() {
-    if (!video) return;
-    video.addEventListener('timeupdate', function () {
-      if (activeFrame && activeFrame._tcEl && !video.paused) {
-        activeFrame._tcEl.textContent = formatTC(video.currentTime);
-      }
-    });
-    video.addEventListener('ended', function () {
-      if (activeFrame && activeFrame._tcReset) activeFrame._tcReset();
-    });
   }
 
   /* ---------- 全屏播放器 ---------- */
@@ -139,9 +91,6 @@
   function openPlayer(btn) {
     if (!player) return;
     lastFocused = btn;
-    if (activeFrame && activeFrame !== btn && activeFrame._tcReset) activeFrame._tcReset();
-    activeFrame = btn;
-    if (btn._tcReset) btn._tcReset();
     video.src = mediaUrl(btn.dataset.video);
     video.poster = mediaUrl(btn.dataset.cover) || '';
     playerTitle.textContent = btn.dataset.title;
@@ -161,13 +110,10 @@
     video.load();
     player.hidden = true;
     document.body.classList.remove('no-scroll');
-    if (activeFrame && activeFrame._tcReset) activeFrame._tcReset();
-    activeFrame = null;
     if (lastFocused) lastFocused.focus();
   }
 
   if (player) {
-    bindPlayerTimecode();
     listEl.addEventListener('click', function (e) {
       var btn = e.target.closest('.frame');
       if (btn) openPlayer(btn);
