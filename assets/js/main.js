@@ -7,18 +7,35 @@
 
   var works = window.WORKS || [];
 
-  /* 线上版视频/封面走 jsDelivr CDN（国内访问更快）；本地/分享版走本地路径 */
+  /* 线上版视频/封面走多个 jsDelivr 镜像 CDN，卡住自动切换；本地/分享版走本地路径 */
   var isOnline = !(location.protocol === 'file:' ||
                    location.hostname === 'localhost' ||
                    location.hostname === '127.0.0.1');
-  var MEDIA_BASE = isOnline
-    ? 'https://cdn.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main'
-    : '';
+  // 候选线路：多个 jsDelivr 官方镜像 + 国内镜像 + GitHub Pages 原站兜底
+  var CDN_BASES = isOnline ? [
+    'https://cdn.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main',
+    'https://fastly.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main',
+    'https://gcore.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main',
+    'https://testingcf.jsdelivr.net/gh/zhajitui715/zhajitui715.github.io@main',
+    'https://cdn.jsdmirror.com/gh/zhajitui715/zhajitui715.github.io@main',
+    ''
+  ] : [''];
 
+  // 取主线路地址（封面等场景用）
   function mediaUrl(path) {
     if (!path) return '';
     if (path.indexOf('data:') === 0 || path.indexOf('http') === 0) return path;
-    return MEDIA_BASE + '/' + path;
+    var base = CDN_BASES[0];
+    return base ? base + '/' + path : path;
+  }
+
+  // 返回全部候选地址（视频播放时自动切换线路用）
+  function mediaUrls(path) {
+    if (!path) return [];
+    if (path.indexOf('data:') === 0 || path.indexOf('http') === 0) return [path];
+    return CDN_BASES.map(function (base) {
+      return base ? base + '/' + path : path;
+    });
   }
 
   /* ---------- 工具 ---------- */
@@ -88,23 +105,84 @@
   var playerMeta = document.getElementById('player-meta');
   var lastFocused = null;
 
+  // ---------- 多线路自动切换：当前线路卡住 10 秒无进展就换下一条 ----------
+
+  var sourceIndex = 0;      // 当前使用的线路序号
+  var candidateUrls = [];   // 当前作品的候选地址列表
+  var stallTimer = null;    // 卡住检测定时器
+
+  function clearStallTimer() {
+    if (stallTimer) {
+      clearTimeout(stallTimer);
+      stallTimer = null;
+    }
+  }
+
+  // 切换到下一条线路；全部失败则保持现状（播放器显示原生错误）
+  function switchSource() {
+    sourceIndex++;
+    if (sourceIndex >= candidateUrls.length) {
+      clearStallTimer();
+      return;
+    }
+    var pos = video.currentTime || 0;   // 记住播放位置，切换线路后接着播
+    video.src = candidateUrls[sourceIndex];
+    video.load();
+    video.play().catch(function () { /* 静音后由用户手动播放 */ });
+    if (pos) {
+      try { video.currentTime = pos; } catch (e) { /* 忽略 */ }
+    }
+    armStallTimer();
+  }
+
+  // 开启卡住检测：10 秒内没有可播放数据就判定当前线路不通
+  function armStallTimer() {
+    clearStallTimer();
+    stallTimer = setTimeout(function () {
+      // readyState >= 3 表示已经有可播放数据，不算卡住
+      if (video.readyState < 3) {
+        switchSource();
+      }
+    }, 10000);
+  }
+
+  if (video) {
+    // 线路出错 / 卡住时自动切换
+    video.addEventListener('error', function () {
+      clearStallTimer();
+      switchSource();
+    });
+    video.addEventListener('stalled', armStallTimer);
+    video.addEventListener('waiting', armStallTimer);
+    video.addEventListener('playing', clearStallTimer);
+    video.addEventListener('canplay', clearStallTimer);
+  }
+
   function openPlayer(btn) {
     if (!player) return;
     lastFocused = btn;
-    video.src = mediaUrl(btn.dataset.video);
+    // 生成候选线路列表，先试第一条（主线路）
+    candidateUrls = mediaUrls(btn.dataset.video);
+    sourceIndex = 0;
     video.poster = mediaUrl(btn.dataset.cover) || '';
     playerTitle.textContent = btn.dataset.title;
     playerMeta.textContent = btn.dataset.meta;
     player.hidden = false;
     document.body.classList.add('no-scroll');
-    // 用户手势触发的自动播放
-    video.play().catch(function () { /* 静音后由用户手动播放 */ });
+    if (candidateUrls.length) {
+      video.src = candidateUrls[0];
+      video.load();
+      // 用户手势触发的自动播放
+      video.play().catch(function () { /* 静音后由用户手动播放 */ });
+      armStallTimer();
+    }
     var closeBtn = player.querySelector('.player-close');
     if (closeBtn) closeBtn.focus();
   }
 
   function closePlayer() {
     if (!player) return;
+    clearStallTimer();
     video.pause();
     video.removeAttribute('src');
     video.load();
